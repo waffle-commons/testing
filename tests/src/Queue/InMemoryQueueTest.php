@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WaffleTests\Commons\Testing\Queue;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Waffle\Commons\Contracts\Queue\Exception\QueueExceptionInterface;
 use Waffle\Commons\Contracts\Queue\QueueConsumerInterface;
@@ -26,6 +27,29 @@ final class InMemoryQueueTest extends TestCase
 
         static::assertInstanceOf(QueueDispatcherInterface::class, $queue);
         static::assertInstanceOf(QueueConsumerInterface::class, $queue);
+    }
+
+    /**
+     * The double refuses the names a real driver refuses, so a test cannot pass with a name production rejects.
+     */
+    public function testRefusesAQueueNameNoDriverAccepts(): void
+    {
+        $queue = new InMemoryQueue(new FrozenClock(self::NOW));
+
+        foreach ([
+            static fn() => $queue->dispatch(new SendInvoice('inv-1'), 'mail:high'),
+            static fn() => $queue->receive("mail\n"),
+        ] as $call) {
+            try {
+                $call();
+                static::fail('The name was accepted.');
+            } catch (InvalidArgumentException $exception) {
+                static::assertStringStartsWith('A queue name keeps to letters', $exception->getMessage());
+                static::assertDoesNotMatchRegularExpression('/[^\x20-\x7E]/', $exception->getMessage());
+            }
+        }
+
+        static::assertSame([], $queue->dispatched());
     }
 
     public function testRecordsWhatTheCodeUnderTestDispatched(): void

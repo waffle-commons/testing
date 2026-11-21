@@ -6,6 +6,7 @@ namespace Waffle\Commons\Testing\Queue;
 
 use DateTimeImmutable;
 use IgorPhp\IgorBundle\Attribute\WorkerSafe;
+use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 use Waffle\Commons\Contracts\Queue\Envelope;
 use Waffle\Commons\Contracts\Queue\MessageInterface;
@@ -16,6 +17,10 @@ use Waffle\Commons\Testing\Exception\UnknownDeliveryException;
 use function array_filter;
 use function array_key_exists;
 use function array_values;
+use function preg_match;
+use function preg_replace;
+use function sprintf;
+use function substr;
 
 /**
  * A queue held in memory, for tests ([TEST-01]): it dispatches like the real
@@ -84,12 +89,16 @@ final class InMemoryQueue implements QueueDispatcherInterface, QueueConsumerInte
         private readonly ClockInterface $clock,
     ) {}
 
+    /**
+     * @throws InvalidArgumentException When the queue name is not a portable one.
+     */
     #[\Override]
     public function dispatch(
         MessageInterface $message,
         string $queue = self::DEFAULT_QUEUE,
         ?DateTimeImmutable $availableAt = null,
     ): Envelope {
+        self::assertQueueName($queue);
         $envelope = new Envelope('memory-' . ++$this->sequence, $message, $queue, $availableAt ?? $this->clock->now());
         $this->dispatched[] = $envelope;
         $this->waiting[$queue][] = $envelope;
@@ -100,10 +109,13 @@ final class InMemoryQueue implements QueueDispatcherInterface, QueueConsumerInte
     /**
      * The oldest message of `$queue` whose `availableAt` has come, by the
      * clock; it never waits, whatever `$timeoutMs` says.
+     *
+     * @throws InvalidArgumentException When the queue name is not a portable one.
      */
     #[\Override]
     public function receive(string $queue, int $timeoutMs = 0): ?Envelope
     {
+        self::assertQueueName($queue);
         $now = $this->clock->now();
         $waiting = $this->waiting[$queue] ?? [];
         foreach ($waiting as $index => $envelope) {
@@ -196,5 +208,21 @@ final class InMemoryQueue implements QueueDispatcherInterface, QueueConsumerInte
         }
 
         unset($this->inFlight[$receipt]);
+    }
+
+    /**
+     * The double refuses the names a real driver refuses (the contracts' portable queue name), so a test
+     * cannot pass with a name production rejects.
+     *
+     * @throws InvalidArgumentException When the queue name is not a portable one.
+     */
+    private static function assertQueueName(string $queue): void
+    {
+        if (preg_match(self::QUEUE_NAME_PATTERN, $queue) !== 1) {
+            throw new InvalidArgumentException(sprintf(
+                'A queue name keeps to letters, digits, ".", "_" and "-" (at most 200), "%s" given.',
+                preg_replace('/[^\x20-\x7E]/', '?', substr($queue, 0, 64)) ?? '?',
+            ));
+        }
     }
 }

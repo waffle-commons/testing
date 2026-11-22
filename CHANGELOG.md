@@ -11,6 +11,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - S-B1-02 (MEDIUM, queue).
 - S-B1-07 (LOW, queue).
 - S-B1-08 (LOW, queue).
+- S-A03-04 (LOW, testing).
 
 ### Changed
 - `InMemoryQueue` refuses a queue name outside the contracts' `QUEUE_NAME_PATTERN`, as the Redis Streams driver does, so a test cannot pass with a name production rejects.

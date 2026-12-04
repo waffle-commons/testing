@@ -15,7 +15,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 
 ### Changed
 - `InMemoryQueue` refuses a queue name outside the contracts' `QUEUE_NAME_PATTERN`, as the Redis Streams driver does, so a test cannot pass with a name production rejects.
-- CI: TruffleHog v3.100.0 (pinned with its `version:` input), igor-php 0.11.0 (pinned for every step of the igor job), Composer 2.11.2 and the Codecov CLI v11.3.2, each a fixed release.
+- CI: TruffleHog v3.100.1 (pinned with its `version:` input), igor-php 0.11.0 (pinned for every step of the igor job), Composer 2.11.2 and the Codecov CLI v11.3.2, each a fixed release.
 - Development dependencies: PHPUnit 12.5.45, psalm 6.20.13, igor-php `^0.11.0` and mago `^1.61`. `phpunit.xml` drops `cacheResult`, the PHPUnit 12.5 default.
 - `igor.json`: `Psr\` is back among the safe namespaces, which igor's own defaults include.
 - M-app-08: `KernelClient::createRequest()` delegates to an internal `ServerRequestBuilder` that derives the request headers and the CGI server parameters from one header set, so a built request carries `Content-Length` as production does and a test's `Content-Length` wins in both.

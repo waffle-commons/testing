@@ -44,6 +44,9 @@ final class InMemoryFailedMessageStoreTest extends TestCase
             array_map(static fn($failed): string => $failed->reason, $store->list()),
         );
         static::assertCount(1, $store->list(1));
+        // D-116: a limit below 1 lists nothing, never the records but the last |limit|.
+        static::assertSame([], $store->list(0));
+        static::assertSame([], $store->list(-1));
     }
 
     public function testForgetsARemovedMessage(): void

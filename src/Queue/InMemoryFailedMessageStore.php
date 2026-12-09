@@ -46,6 +46,11 @@ final class InMemoryFailedMessageStore implements FailedMessageStoreInterface
     #[\Override]
     public function list(int $limit = 100): array
     {
+        // D-116: a limit below 1 lists nothing (array_slice() would count a negative one from the end).
+        if ($limit < 1) {
+            return [];
+        }
+
         return array_slice(array_values($this->failed), 0, $limit);
     }
 

@@ -8,14 +8,14 @@ use LogicException;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use RuntimeException;
-use Waffle\Commons\Contracts\Container\ContainerInterface;
+use Waffle\Commons\Contracts\Container\LockableContainerInterface;
 use Waffle\Commons\Contracts\Service\ResettableInterface;
 
 /**
  * An object-only container that locks like the real one: `set()` fails once
  * `lock()` ran, so a double swapped in too late is caught.
  */
-final class FixtureContainer implements ContainerInterface
+final class FixtureContainer implements LockableContainerInterface
 {
     public bool $locked = false;
 
@@ -67,6 +67,7 @@ final class FixtureContainer implements ContainerInterface
         $this->failing[$id] = true;
     }
 
+    #[\Override]
     public function lock(): void
     {
         $this->locked = true;

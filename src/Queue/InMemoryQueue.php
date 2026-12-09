@@ -6,12 +6,12 @@ namespace Waffle\Commons\Testing\Queue;
 
 use DateTimeImmutable;
 use IgorPhp\IgorBundle\Attribute\WorkerSafe;
-use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 use Waffle\Commons\Contracts\Queue\Envelope;
 use Waffle\Commons\Contracts\Queue\MessageInterface;
 use Waffle\Commons\Contracts\Queue\QueueConsumerInterface;
 use Waffle\Commons\Contracts\Queue\QueueDispatcherInterface;
+use Waffle\Commons\Testing\Exception\InvalidQueueNameException;
 use Waffle\Commons\Testing\Exception\UnknownDeliveryException;
 
 use function array_filter;
@@ -90,7 +90,7 @@ final class InMemoryQueue implements QueueDispatcherInterface, QueueConsumerInte
     ) {}
 
     /**
-     * @throws InvalidArgumentException When the queue name is not a portable one.
+     * @throws InvalidQueueNameException When the queue name is not a portable one.
      */
     #[\Override]
     public function dispatch(
@@ -110,7 +110,7 @@ final class InMemoryQueue implements QueueDispatcherInterface, QueueConsumerInte
      * The oldest message of `$queue` whose `availableAt` has come, by the
      * clock; it never waits, whatever `$timeoutMs` says.
      *
-     * @throws InvalidArgumentException When the queue name is not a portable one.
+     * @throws InvalidQueueNameException When the queue name is not a portable one.
      */
     #[\Override]
     public function receive(string $queue, int $timeoutMs = 0): ?Envelope
@@ -137,23 +137,38 @@ final class InMemoryQueue implements QueueDispatcherInterface, QueueConsumerInte
     }
 
     /**
-     * @throws UnknownDeliveryException When the envelope is not a delivery in flight.
+     * @return bool True when this call settled the delivery; false when its receipt is not, or no longer, in flight.
+     *
+     * @throws UnknownDeliveryException When the envelope carries no receipt: it was never received.
      */
     #[\Override]
-    public function acknowledge(Envelope $envelope): void
+    public function acknowledge(Envelope $envelope): bool
     {
-        $this->settle($envelope);
+        if (!$this->settle($envelope)) {
+            return false;
+        }
+
         $this->acknowledged[] = $envelope;
+
+        return true;
     }
 
     /**
-     * @throws UnknownDeliveryException When the envelope is not a delivery in flight.
+     * @return bool True when this call settled the delivery and queued its next attempt; false when its receipt
+     *              is not, or no longer, in flight: nothing is queued.
+     *
+     * @throws UnknownDeliveryException When the envelope carries no receipt: it was never received.
      */
     #[\Override]
-    public function release(Envelope $envelope, DateTimeImmutable $availableAt): void
+    public function release(Envelope $envelope, DateTimeImmutable $availableAt): bool
     {
-        $this->settle($envelope);
+        if (!$this->settle($envelope)) {
+            return false;
+        }
+
         $this->waiting[$envelope->queue][] = $envelope->withNextAttempt($availableAt);
+
+        return true;
     }
 
     /**
@@ -198,28 +213,33 @@ final class InMemoryQueue implements QueueDispatcherInterface, QueueConsumerInte
     }
 
     /**
-     * @throws UnknownDeliveryException
+     * Takes the delivery out of flight. Another worker may have settled it first (a real driver's reclaim), so a
+     * receipt no longer in flight changes nothing and returns false, as the contract promises.
+     *
+     * @throws UnknownDeliveryException When the envelope carries no receipt: it was never received.
      */
-    private function settle(Envelope $envelope): void
+    private function settle(Envelope $envelope): bool
     {
-        $receipt = $envelope->receipt;
-        if ($receipt === null || !array_key_exists($receipt, $this->inFlight)) {
-            throw new UnknownDeliveryException($envelope->id, $receipt);
+        $receipt = $envelope->receipt ?? throw new UnknownDeliveryException($envelope->id, null);
+        if (!array_key_exists($receipt, $this->inFlight)) {
+            return false;
         }
 
         unset($this->inFlight[$receipt]);
+
+        return true;
     }
 
     /**
      * The double refuses the names a real driver refuses (the contracts' portable queue name), so a test
      * cannot pass with a name production rejects.
      *
-     * @throws InvalidArgumentException When the queue name is not a portable one.
+     * @throws InvalidQueueNameException When the queue name is not a portable one.
      */
     private static function assertQueueName(string $queue): void
     {
         if (preg_match(self::QUEUE_NAME_PATTERN, $queue) !== 1) {
-            throw new InvalidArgumentException(sprintf(
+            throw new InvalidQueueNameException(sprintf(
                 'A queue name keeps to letters, digits, ".", "_" and "-" (at most 200), "%s" given.',
                 preg_replace('/[^\x20-\x7E]/', '?', substr($queue, 0, 64)) ?? '?',
             ));

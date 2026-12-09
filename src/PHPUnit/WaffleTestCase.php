@@ -8,6 +8,8 @@ use Closure;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerExceptionInterface;
+use Waffle\Commons\Contracts\Config\Exception\InvalidConfigurationExceptionInterface;
 use Waffle\Commons\Contracts\Container\ContainerInterface;
 use Waffle\Commons\Contracts\Core\KernelInterface;
 use Waffle\Commons\Testing\Exception\InvalidJsonException;
@@ -61,7 +63,10 @@ abstract class WaffleTestCase extends TestCase
      *
      * @param null|Closure(ContainerInterface): void $configure Swaps test doubles into the container before it locks.
      *
-     * @throws MissingServiceException When the container provides no PSR-17 server-request or stream factory.
+     * @throws MissingServiceException                When the container provides no PSR-17 server-request or stream
+     *                                                 factory.
+     * @throws ContainerExceptionInterface            When the kernel cannot lock its container, or a registration fails.
+     * @throws InvalidConfigurationExceptionInterface When the kernel's configuration cannot be used.
      */
     protected function createClient(?Closure $configure = null): KernelClient
     {

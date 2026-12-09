@@ -11,6 +11,8 @@ use Psr\Container\ContainerExceptionInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use Throwable;
+use Waffle\Commons\Contracts\Config\Exception\InvalidConfigurationExceptionInterface;
 use Waffle\Commons\Contracts\Container\ContainerInterface;
 use Waffle\Commons\Contracts\Core\KernelInterface;
 use Waffle\Commons\Contracts\Core\TerminableInterface;
@@ -57,7 +59,10 @@ final readonly class KernelClient
      *
      * @param null|Closure(ContainerInterface): void $configure
      *
-     * @throws MissingServiceException When the container provides no PSR-17 server-request or stream factory.
+     * @throws MissingServiceException                When the container provides no PSR-17 server-request or stream
+     *                                                 factory.
+     * @throws ContainerExceptionInterface            When the kernel cannot lock its container, or a registration fails.
+     * @throws InvalidConfigurationExceptionInterface When the kernel's configuration cannot be used.
      */
     public static function boot(KernelInterface $kernel, ?Closure $configure = null): self
     {
@@ -93,7 +98,11 @@ final readonly class KernelClient
      * @param array<string, string> $headers
      * @param array<string, string> $server  Server parameters that replace the defaults, e.g. `REMOTE_ADDR`.
      *
-     * @throws InvalidArgumentException When `$uri` is neither a path nor an absolute URI, or the body is multipart.
+     * @throws InvalidArgumentException               When `$uri` is neither a path nor an absolute URI, or the body is
+     *                                                 multipart.
+     * @throws ContainerExceptionInterface            When the kernel cannot resolve its request handler.
+     * @throws InvalidConfigurationExceptionInterface When the kernel's configuration cannot be used.
+     * @throws Throwable                              The first failure of the kernel's reset(), on which a worker ends.
      */
     public function request(
         string $method,
@@ -111,8 +120,11 @@ final readonly class KernelClient
      *
      * @param array<string, string> $headers
      *
-     * @throws JsonException            When `$data` holds a value JSON cannot encode.
-     * @throws InvalidArgumentException When `$uri` is neither a path nor an absolute URI.
+     * @throws JsonException                          When `$data` holds a value JSON cannot encode.
+     * @throws InvalidArgumentException               When `$uri` is neither a path nor an absolute URI.
+     * @throws ContainerExceptionInterface            When the kernel cannot resolve its request handler.
+     * @throws InvalidConfigurationExceptionInterface When the kernel's configuration cannot be used.
+     * @throws Throwable                              The first failure of the kernel's reset(), on which a worker ends.
      */
     public function jsonRequest(string $method, string $uri, array $data, array $headers = []): TestResponse
     {
@@ -132,6 +144,10 @@ final readonly class KernelClient
     /**
      * Sends a prepared request through the worker's sequence: handle, terminate,
      * reset. The body is read before the kernel terminates, as the worker emits it.
+     *
+     * @throws ContainerExceptionInterface            When the kernel cannot resolve its request handler.
+     * @throws InvalidConfigurationExceptionInterface When the kernel's configuration cannot be used.
+     * @throws Throwable                              The first failure of the kernel's reset(), on which a worker ends.
      */
     public function send(ServerRequestInterface $request): TestResponse
     {

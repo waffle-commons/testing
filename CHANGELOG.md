@@ -12,6 +12,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - S-B1-07 (LOW, queue).
 - S-B1-08 (LOW, queue).
 - S-A03-04 (LOW, testing).
+- Second audit, S-A03-01 (MEDIUM, skeleton).
 
 ### Added
 - `Exception\InvalidQueueNameException`, a `QueueExceptionInterface` that is also an `InvalidArgumentException`: what `InMemoryQueue` throws for a queue name no driver accepts (D-120, D-124).
@@ -24,6 +25,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - `InMemoryQueue` refuses a queue name outside the contracts' `QUEUE_NAME_PATTERN`, as the Redis Streams driver does, so a test cannot pass with a name production rejects.
 - CI: TruffleHog v3.100.1 (pinned with its `version:` input), igor-php 0.11.0 (pinned for every step of the igor job), Composer 2.11.2 and the Codecov CLI v11.3.2, each a fixed release.
 - Development dependencies: PHPUnit 12.5.45, psalm 6.21.4, igor-php `^0.11.0` and mago `^1.61`. `phpunit.xml` drops `cacheResult`, the PHPUnit 12.5 default.
+- `composer igor` runs `scripts/igor-pinned.sh`: igor-php 0.11.0, the release pinned there, kept in `vendor/` after its first download.
 - `igor.json`: `Psr\` is back among the safe namespaces, which igor's own defaults include.
 - M-app-08: `KernelClient::createRequest()` delegates to an internal `ServerRequestBuilder` that derives the request headers and the CGI server parameters from one header set, so a built request carries `Content-Length` as production does and a test's `Content-Length` wins in both.
 - `KernelClient` leaves a posted JSON body past the production factory's default limits (1 MiB, 64 levels) unparsed, and sets the `waffle.body_error` attribute for it and for malformed JSON, as production does.

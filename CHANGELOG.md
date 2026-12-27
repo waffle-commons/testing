@@ -17,6 +17,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - `Exception\InvalidQueueNameException`, a `QueueExceptionInterface` that is also an `InvalidArgumentException`: what `InMemoryQueue` throws for a queue name no driver accepts (D-120, D-124).
 
 ### Changed
+- `InvalidJsonException`, `MissingServiceException` and `UnexpectedRequestException` implement the contracts' `WaffleExceptionInterface`, like every other exception of the framework.
 - `InMemoryQueue::acknowledge()` and `release()` return whether they settled the delivery: a receipt no longer in flight returns false and changes nothing, instead of throwing `UnknownDeliveryException`, which now means an envelope without a receipt (D-117, D-118).
 - `InMemoryFailedMessageStore::list()` returns nothing for a limit below 1 (D-116).
 - `KernelClient` and `WaffleTestCase::createClient()` declare what the frozen `KernelInterface` throws from `configure()`, `handle()` and `reset()`.

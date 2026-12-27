@@ -6,6 +6,7 @@ namespace Waffle\Commons\Testing\Exception;
 
 use LogicException;
 use Throwable;
+use Waffle\Commons\Contracts\Exception\WaffleExceptionInterface;
 
 use function sprintf;
 
@@ -14,7 +15,7 @@ use function sprintf;
  * such as the PSR-17 factories it builds requests with. The application's kernel
  * factory registers them.
  */
-final class MissingServiceException extends LogicException
+final class MissingServiceException extends LogicException implements WaffleExceptionInterface
 {
     public function __construct(
         public readonly string $service,

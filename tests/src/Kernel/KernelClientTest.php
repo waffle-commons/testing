@@ -391,6 +391,34 @@ final class KernelClientTest extends TestCase
         static::assertNull($echo['parsedBody']);
     }
 
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function jsonBodiesAndTheirErrors(): iterable
+    {
+        yield 'parsed' => ['{"name":"Ada"}', null];
+        yield 'empty' => ['', null];
+        yield 'malformed' => ['{oops', 'malformed_json'];
+        yield 'nested to the limit' => [str_repeat('[', times: 63) . str_repeat(']', times: 63), null];
+        yield 'nested past the limit' => [str_repeat('[', times: 64) . str_repeat(']', times: 64), 'malformed_json'];
+        yield 'as long as the limit' => ['"' . str_repeat('x', times: 1_048_574) . '"', null];
+        yield 'longer than the limit' => ['"' . str_repeat('x', times: 1_048_575) . '"', 'too_large'];
+    }
+
+    #[DataProvider('jsonBodiesAndTheirErrors')]
+    public function testAPostedJsonBodyIsReportedAsInProduction(string $body, ?string $error): void
+    {
+        $request = KernelClient::boot(new FixtureKernel())->createRequest(
+            'POST',
+            '/echo',
+            ['content-type' => 'application/json'],
+            $body,
+        );
+
+        static::assertSame($error, $request->getAttribute('waffle.body_error'));
+        static::assertSame($body, (string) $request->getBody());
+    }
+
     public function testAMultipartBodyIsRefused(): void
     {
         $this->expectException(InvalidArgumentException::class);

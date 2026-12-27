@@ -25,6 +25,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - Development dependencies: PHPUnit 12.5.45, psalm 6.21.4, igor-php `^0.11.0` and mago `^1.61`. `phpunit.xml` drops `cacheResult`, the PHPUnit 12.5 default.
 - `igor.json`: `Psr\` is back among the safe namespaces, which igor's own defaults include.
 - M-app-08: `KernelClient::createRequest()` delegates to an internal `ServerRequestBuilder` that derives the request headers and the CGI server parameters from one header set, so a built request carries `Content-Length` as production does and a test's `Content-Length` wins in both.
+- `KernelClient` leaves a posted JSON body past the production factory's default limits (1 MiB, 64 levels) unparsed, and sets the `waffle.body_error` attribute for it and for malformed JSON, as production does.
 
 ## [0.1.0-beta7] — 2026-11
 

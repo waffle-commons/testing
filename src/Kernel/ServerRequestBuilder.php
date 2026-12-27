@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Waffle\Commons\Testing\Kernel;
 
 use InvalidArgumentException;
-use JsonException;
 use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -14,6 +13,7 @@ use function array_key_exists;
 use function explode;
 use function is_array;
 use function json_decode;
+use function json_last_error;
 use function mb_trim;
 use function parse_str;
 use function parse_url;
@@ -38,6 +38,15 @@ use function urldecode;
  */
 final readonly class ServerRequestBuilder
 {
+    /** The attribute the production factory reports a body it did not decode with, and its values. */
+    private const string BODY_ERROR = 'waffle.body_error';
+    private const string MALFORMED_JSON = 'malformed_json';
+    private const string TOO_LARGE = 'too_large';
+
+    /** The production factory's default limits: a JSON body past them is not decoded. */
+    private const int MAX_JSON_BYTES = 1_048_576;
+    private const int MAX_JSON_DEPTH = 64;
+
     public function __construct(
         private ServerRequestFactoryInterface $requestFactory,
         private StreamFactoryInterface $streamFactory,
@@ -79,7 +88,10 @@ final readonly class ServerRequestBuilder
             $request = $request->withBody($this->streamFactory->createStream($body));
         }
 
-        return $request->withParsedBody(self::parsedBody($method, $request->getHeaderLine('content-type'), $body));
+        [$parsedBody, $error] = self::parsedBody($method, $request->getHeaderLine('content-type'), $body);
+        $request = $request->withParsedBody($parsedBody);
+
+        return $error === null ? $request : $request->withAttribute(self::BODY_ERROR, $error);
     }
 
     /**
@@ -198,14 +210,17 @@ final readonly class ServerRequestBuilder
     }
 
     /**
-     * The parsed body as the production `GlobalsFactory` derives it.
+     * The parsed body as the production `GlobalsFactory` derives it, and the error it reports for a JSON body it
+     * does not decode.
+     *
+     * @return array{0: array|null, 1: string|null}
      *
      * @throws InvalidArgumentException When the body is `multipart/form-data`, which the bridge does not build.
      */
-    private static function parsedBody(string $method, string $contentType, string $body): ?array
+    private static function parsedBody(string $method, string $contentType, string $body): array
     {
         if ($method !== 'POST') {
-            return null;
+            return [null, null];
         }
 
         $mime = mb_trim(strtolower(explode(';', $contentType)[0]));
@@ -213,25 +228,30 @@ final readonly class ServerRequestBuilder
             $form = [];
             parse_str($body, $form);
 
-            return $form;
+            return [$form, null];
         }
 
         if ($mime === 'multipart/form-data') {
             throw new InvalidArgumentException('The testing bridge does not build multipart/form-data bodies.');
         }
 
-        if ($mime !== 'application/json' || $body === '') {
-            return null;
+        return $mime === 'application/json' && $body !== '' ? self::parsedJson($body) : [null, null];
+    }
+
+    /** @return array{0: array|null, 1: string|null} */
+    private static function parsedJson(string $body): array
+    {
+        if (strlen($body) > self::MAX_JSON_BYTES) {
+            return [null, self::TOO_LARGE];
         }
 
-        try {
-            // json_decode() returns its result untyped: it is kept in a one-element
-            // list and narrowed in place, never bound on its own.
-            $decoded = [json_decode($body, true, 512, JSON_THROW_ON_ERROR)];
-        } catch (JsonException) {
-            return null;
+        // json_decode() returns its result untyped: it is kept in a one-element
+        // list and narrowed in place, never bound on its own.
+        $decoded = [json_decode($body, true, self::MAX_JSON_DEPTH)];
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            return [null, self::MALFORMED_JSON];
         }
 
-        return is_array($decoded[0]) ? $decoded[0] : null;
+        return [is_array($decoded[0]) ? $decoded[0] : null, null];
     }
 }

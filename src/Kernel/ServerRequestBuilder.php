@@ -38,7 +38,11 @@ use function urldecode;
  */
 final readonly class ServerRequestBuilder
 {
-    /** The attribute the production factory reports a body it did not decode with, and its values. */
+    /**
+     * The attribute the production factory reports a body it did not decode with, and its values: utils'
+     * `RequestBodyError`, spelled out because this component does not require utils. They never change within v1
+     * (contracts' BC-POLICY.md §7), and a test on each side asserts them.
+     */
     private const string BODY_ERROR = 'waffle.body_error';
     private const string MALFORMED_JSON = 'malformed_json';
     private const string TOO_LARGE = 'too_large';

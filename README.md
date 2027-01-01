@@ -68,7 +68,7 @@ final class OrderApiTest extends WaffleTestCase
   `ServerRequestFactoryInterface` and `StreamFactoryInterface` from the kernel's container (your kernel
   factory registers them), and fills what the production `GlobalsFactory` derives: CGI server
   parameters, query parameters, cookies and the parsed body. Like production, a body is parsed only for
-  `POST`: a urlencoded form or a JSON object. `jsonRequest()` sends `$data` as JSON;
+  `POST`: a urlencoded form or a JSON object, up to 1 MiB and 64 levels. `jsonRequest()` sends `$data` as JSON;
   `createRequest()` + `send()` give full control (pass `REMOTE_ADDR` and other server parameters in
   `$server`). Multipart bodies are not built.
 - **Assertions:** `assertStatus()` (quotes the body when the status differs), `assertHeader()`,

@@ -25,12 +25,14 @@ use Waffle\Commons\Testing\Clock\FrozenClock;
 use Waffle\Commons\Testing\Exception\MissingServiceException;
 use Waffle\Commons\Testing\Http\ReplayClient;
 use Waffle\Commons\Testing\Kernel\KernelClient;
+use Waffle\Commons\Testing\Kernel\ServerRequestBuilder;
 use Waffle\Commons\Testing\Kernel\TestResponse;
 use WaffleTests\Commons\Testing\AbstractTestCase as TestCase;
 use WaffleTests\Commons\Testing\Fixture\FixtureContainer;
 use WaffleTests\Commons\Testing\Fixture\FixtureKernel;
 
 #[CoversClass(KernelClient::class)]
+#[CoversClass(ServerRequestBuilder::class)]
 #[CoversClass(TestResponse::class)]
 #[CoversClass(MissingServiceException::class)]
 final class KernelClientTest extends TestCase
@@ -264,6 +266,29 @@ final class KernelClientTest extends TestCase
         static::assertArrayNotHasKey('CONTENT_LENGTH', $server);
     }
 
+    public function testTheRequestHeadersAndTheServerParametersAgreeAsInProduction(): void
+    {
+        $client = KernelClient::boot(new FixtureKernel());
+
+        $request = $client->createRequest('PUT', '/items/7', ['Content-Type' => 'text/plain'], 'hello waffle!');
+
+        // Production derives Content-Length from CONTENT_LENGTH: both carry the body's length.
+        static::assertSame('13', $request->getHeaderLine('content-length'));
+        static::assertSame('13', $request->getServerParams()['CONTENT_LENGTH']);
+        static::assertSame('text/plain', $request->getHeaderLine('content-type'));
+        static::assertSame('text/plain', $request->getServerParams()['CONTENT_TYPE']);
+
+        // A length the test sets wins in both.
+        $explicit = $client->createRequest('PUT', '/items/7', ['Content-Length' => '99'], 'hello waffle!');
+        static::assertSame('99', $explicit->getHeaderLine('content-length'));
+        static::assertSame('99', $explicit->getServerParams()['CONTENT_LENGTH']);
+
+        // A Host the test sets wins in both.
+        $host = $client->createRequest('GET', '/', ['Host' => 'tenant.example.test']);
+        static::assertSame('tenant.example.test', $host->getHeaderLine('host'));
+        static::assertSame('tenant.example.test', $host->getServerParams()['HTTP_HOST']);
+    }
+
     public function testAnAbsoluteHttpsUriSetsTheSchemePortAndHost(): void
     {
         $client = KernelClient::boot(new FixtureKernel());
@@ -364,6 +389,34 @@ final class KernelClientTest extends TestCase
             ->json();
 
         static::assertNull($echo['parsedBody']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function jsonBodiesAndTheirErrors(): iterable
+    {
+        yield 'parsed' => ['{"name":"Ada"}', null];
+        yield 'empty' => ['', null];
+        yield 'malformed' => ['{oops', 'malformed_json'];
+        yield 'nested to the limit' => [str_repeat('[', times: 63) . str_repeat(']', times: 63), null];
+        yield 'nested past the limit' => [str_repeat('[', times: 64) . str_repeat(']', times: 64), 'malformed_json'];
+        yield 'as long as the limit' => ['"' . str_repeat('x', times: 1_048_574) . '"', null];
+        yield 'longer than the limit' => ['"' . str_repeat('x', times: 1_048_575) . '"', 'too_large'];
+    }
+
+    #[DataProvider('jsonBodiesAndTheirErrors')]
+    public function testAPostedJsonBodyIsReportedAsInProduction(string $body, ?string $error): void
+    {
+        $request = KernelClient::boot(new FixtureKernel())->createRequest(
+            'POST',
+            '/echo',
+            ['content-type' => 'application/json'],
+            $body,
+        );
+
+        static::assertSame($error, $request->getAttribute('waffle.body_error'));
+        static::assertSame($body, (string) $request->getBody());
     }
 
     public function testAMultipartBodyIsRefused(): void
